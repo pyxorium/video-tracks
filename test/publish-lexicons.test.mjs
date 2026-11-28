@@ -23,13 +23,28 @@ test('the lexicon: the sibling of audio.track, with format, the MUXL section, cr
   assert.equal(m.key, 'tid');
   assert.deepEqual(m.record.required, ['title', 'format', 'createdAt']);
   const p = m.record.properties;
-  assert.deepEqual(Object.keys(p).sort(), ['album', 'artist', 'createdAt', 'credits', 'description', 'duration', 'format', 'height',
+  assert.deepEqual(Object.keys(p).sort(), ['album', 'artist', 'contentRights', 'createdAt', 'credits', 'description', 'durationMs', 'format', 'height',
     'imageBlob', 'links', 'muxl', 'poster', 'recording', 'tags', 'title', 'width']);
-  // audio.track's fields, the same where they're shared
-  for (const k of ['title', 'artist', 'album', 'duration', 'tags', 'imageBlob', 'createdAt']) assert.deepEqual(
+  // audio.track's fields, the same where they're shared (descriptions aside: here they fit any event, not only music)
+  for (const k of ['title', 'artist', 'album', 'tags', 'imageBlob', 'createdAt']) assert.deepEqual(
     { ...p[k], description: undefined }, { ...audio.defs.main.record.properties[k], description: undefined }, k);
   assert.deepEqual(Object.keys(l.defs.recording.properties), Object.keys(audio.defs.recording.properties), 'the same recording section');
   assert.deepEqual(p.format.knownValues, ['muxl']);
+  // Streamplace's place.stream.video conventions (Attie's survey, Nov 27): durationMs, group:value tags, contentRights
+  assert.deepEqual([p.durationMs.type, p.durationMs.minimum], ['integer', 1]);
+  assert.equal(p.duration, undefined, 'durationMs, not duration (seconds)');
+  assert.match(p.tags.description, /group:value/);
+  assert.deepEqual(p.contentRights, { type: 'ref', ref: '#contentRights' });
+  const cr = l.defs.contentRights;
+  assert.deepEqual(Object.keys(cr.properties).sort(), ['copyrightNotice', 'copyrightYear', 'creator', 'creditLine', 'license']);
+  assert.equal(cr.required, undefined, 'all optional');
+  assert.deepEqual(cr.properties.license.knownValues, ['all-rights-reserved', 'cc0_1__0', 'cc-by_4__0', 'cc-by-sa_4__0', 'cc-by-nc_4__0', 'cc-by-nc-sa_4__0', 'cc-by-nd_4__0', 'cc-by-nc-nd_4__0']
+    .map((t) => `place.stream.metadata.contentRights#${t}`), 'Streamplace\'s license values, word for word');
+  assert.equal(cr.properties.copyrightYear.type, 'integer');
+  // written for any event, not only music
+  assert.match(p.artist.description, /performing or speaking/);
+  assert.match(p.album.description, /series or event/);
+  assert.doesNotMatch(JSON.stringify(l), /the band\)/);
   assert.deepEqual(p.muxl, { type: 'ref', ref: '#muxl' });
   assert.deepEqual(l.defs.muxl.required, ['index', 'header', 'flat', 'tracks']);
   assert.equal(l.defs.muxlTrack.properties.segments.items.type, 'blob');

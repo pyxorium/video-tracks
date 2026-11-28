@@ -86,6 +86,16 @@ export function recordFields(v) {
     if (rec.date && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(rec.date)) throw new Error('video.json: recording.date is YYYY-MM-DD, YYYY-MM or YYYY');
     if (Object.keys(rec).length) out.recording = rec;
   }
+  // Copyright and licensing, in Streamplace's contentRights shape (all optional).
+  if (r.contentRights && typeof r.contentRights === 'object') {
+    const c = {};
+    for (const k of ['creator', 'copyrightNotice', 'license', 'creditLine']) if (typeof r.contentRights[k] === 'string' && r.contentRights[k].trim()) c[k] = r.contentRights[k].trim();
+    if (r.contentRights.copyrightYear !== undefined) {
+      if (!Number.isInteger(r.contentRights.copyrightYear)) throw new Error('video.json: contentRights.copyrightYear is a whole year, for example 2022');
+      c.copyrightYear = r.contentRights.copyrightYear;
+    }
+    if (Object.keys(c).length) out.contentRights = c;
+  }
   return out;
 }
 
@@ -136,7 +146,7 @@ export function buildRecord({ fields, files, index, width, height, labels, creat
   return {
     $type: COLLECTION,
     ...fields,
-    duration: Math.max(1, Math.round(index.duration)),
+    durationMs: Math.max(1, Math.round(index.duration * 1000)),
     ...(width && height ? { width, height } : {}),
     format: 'muxl',
     muxl: {

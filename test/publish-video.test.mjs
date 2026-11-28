@@ -106,7 +106,12 @@ test('the record\'s own fields come from video.json, checked', () => {
     credits: [{ role: 'Written by', name: 'Lucinda Williams' }, { role: 'Opening for', name: 'Jason Isbell and the 400 Unit' }],
     links: [{ label: 'Waxahatchee', url: 'https://www.waxahatchee.com/' }, { label: 'Red Rocks Amphitheatre', url: 'https://www.redrocksonline.com/' }],
     recording: { date: '2022-05-03', venue: 'Red Rocks Amphitheatre', place: 'Morrison, CO', source: 'A phone in the audience' },
+    tags: ['event:concert', 'lang:en'],
+    contentRights: { creditLine: 'Filmed by @pyxorium.com from the audience' },
   });
+  assert.deepEqual(recordFields({ record: { title: 'x', contentRights: { license: 'place.stream.metadata.contentRights#cc-by_4__0', copyrightYear: 2026, creator: ' Me ' } } }).contentRights,
+    { license: 'place.stream.metadata.contentRights#cc-by_4__0', copyrightYear: 2026, creator: 'Me' });
+  assert.throws(() => recordFields({ record: { title: 'x', contentRights: { copyrightYear: '2022' } } }), /whole year/);
   assert.throws(() => recordFields({ record: { title: 'x', links: [{ label: 'a', url: 'http://plain.example/' }] } }), /https address/);
   assert.throws(() => recordFields({ record: { title: 'x', links: Array(5).fill({ label: 'a', url: 'https://a.example/' }) } }), /at most 4 links/);
   assert.throws(() => recordFields({ record: { title: 'x', credits: [{ role: 'Written by' }] } }), /role and a name/);
@@ -121,7 +126,8 @@ test('the record: format muxl, every piece a blob in order, the flat MP4\'s addr
   const rec = buildRecord({ fields: recordFields(readVideoJson(DIR)), files, index: ix, width, height, labels: {}, createdAt: '2026-11-28T20:00:00.000Z' });
   assert.equal(rec.$type, COLLECTION);
   assert.equal(rec.format, 'muxl');
-  assert.deepEqual([rec.width, rec.height, rec.duration], [1280, 720, 80]);
+  assert.deepEqual([rec.width, rec.height, rec.durationMs], [1280, 720, 80000]);
+  assert.equal(rec.duration, undefined);
   assert.deepEqual(rec.muxl.flat, { cid: ix.flat.cid, size: ix.flat.bytes });
   assert.deepEqual(rec.muxl.tracks.map((t) => [t.kind, t.codec, t.segments.length]), ix.tracks.map((t) => [t.kind, t.codec, ix.gops]));
   for (const [ti, t] of rec.muxl.tracks.entries()) {

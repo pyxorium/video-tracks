@@ -1,24 +1,43 @@
 {
-  "about": "The concert video (claude/muxl-concert-plan.md). make-media.mjs reads clip and cardAt; publish-video.mjs reads record (the record's own fields; the media, poster and card picture are added from this folder).",
-  "clip": "../../../muxl-concert/waxahatchee-720p-crf24.mp4",
+  "about": "The concert video (claude/muxl-concert-plan.md). make-media.mjs reads clip (the CRF 24 encode with the owner's fades, chosen in the fade tuner) and cardAt; publish-video.mjs reads record (the record's own fields; the media, poster and card picture are added from this folder).",
+  "clip": "../../../muxl-concert/waxahatchee-720p-crf24-faded.mp4",
   "cardAt": 64,
   "record": {
     "title": "Fruits of My Labor",
     "artist": "Waxahatchee",
     "album": "Saint Cloud tour",
     "credits": [
-      { "role": "Written by", "name": "Lucinda Williams" },
-      { "role": "Opening for", "name": "Jason Isbell and the 400 Unit" }
+      {
+        "role": "Written by",
+        "name": "Lucinda Williams"
+      },
+      {
+        "role": "Opening for",
+        "name": "Jason Isbell and the 400 Unit"
+      }
     ],
     "links": [
-      { "label": "Waxahatchee", "url": "https://www.waxahatchee.com/" },
-      { "label": "Red Rocks Amphitheatre", "url": "https://www.redrocksonline.com/" }
+      {
+        "label": "Waxahatchee",
+        "url": "https://www.waxahatchee.com/"
+      },
+      {
+        "label": "Red Rocks Amphitheatre",
+        "url": "https://www.redrocksonline.com/"
+      }
     ],
     "recording": {
       "date": "2022-05-03",
       "venue": "Red Rocks Amphitheatre",
       "place": "Morrison, CO",
       "source": "A phone in the audience"
+    },
+    "tags": [
+      "event:concert",
+      "lang:en"
+    ],
+    "contentRights": {
+      "creditLine": "Filmed by @pyxorium.com from the audience"
     }
   }
 }

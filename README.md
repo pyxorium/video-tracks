@@ -3,7 +3,8 @@
 A **video track** is a piece of video (a live song, a clip) kept with its media in its author's own atproto account. It
 is a record of the kind `cafe.thunderbird.video.track`, the sibling of
 [`cafe.thunderbird.audio.track`](https://github.com/pyxorium/audio-tracks): the same basic fields and the same
-`recording` section, with the video stored as **MUXL** pieces (DASL's deterministic MP4: one piece per second and
+`recording` section (worded for any event: a concert, a talk, a lecture), with `durationMs`, `tags` and
+`contentRights` named as in Streamplace's `place.stream.video` so the two are easy to index together, with the video stored as **MUXL** pieces (DASL's deterministic MP4: one piece per second and
 track, each its own blob with its own address). A player can then fetch only the seconds it plays, check each piece
 against its address as it arrives, play the sound alone (Listen only), and join every piece back into MUXL's flat MP4,
 byte for byte. In Raku the video renderer tile plays these records, as Tracks plays songs.
@@ -21,7 +22,10 @@ The first video: Waxahatchee, "Fruits of My Labor", live at Red Rocks Amphitheat
 | `title` | required | the video's title (for a live song, the song) |
 | `format` | required | how the media is stored: `muxl` (the `muxl` section). Players skip formats they don't know |
 | `createdAt` | required | when the video was added |
-| `artist`, `album`, `duration`, `description`, `tags`, `imageBlob`, `recording` | optional | as in `cafe.thunderbird.audio.track` (`imageBlob` is the card picture) |
+| `artist`, `album`, `description`, `imageBlob`, `recording` | optional | as in `cafe.thunderbird.audio.track`, worded for any event: `artist` is whoever is performing or speaking, `album` the show, tour, series or event (`imageBlob` is the card picture) |
+| `durationMs` | optional | the length in milliseconds (as Streamplace's `place.stream.video`) |
+| `tags` | optional | up to 20; plain words or `group:value` as Streamplace does (`event:concert`, `lang:en`) |
+| `contentRights` | optional | `creator`, `copyrightNotice`, `copyrightYear`, `license`, `creditLine`: Streamplace's field names and license values (`place.stream.metadata.contentRights#all-rights-reserved`, `#cc-by_4__0`, …), copied so the lexicon stands alone |
 | `width`, `height` | optional | in pixels |
 | `muxl` | for `muxl` | `index` (index.json: each piece's start, duration, size and address), `header` (the flat MP4's header), `flat` (the flat MP4's `cid` and `size`), `tracks` (each: `kind`, `codec`, `init`, `segments`: every piece, in order) |
 | `poster` | optional | the picture shown before it plays: the first frame, so nothing jumps when it starts |
@@ -51,10 +55,11 @@ makes the same bytes every time. The media isn't committed (git ignores it): it'
 byte, and `published.json` keeps the addresses.
 
 The concert's encode (in `C:\thunderbird-cafe\muxl-concert`, from the phone's original; CRF 24 chosen from a test
-encode, 3.3 Mbit/s):
+encode, 3.3 Mbit/s; the fades chosen by ear in `C:\thunderbird-cafe\muxl-concert\fade-tuner.html`: the sound in over
+0.75 s, out from 1:18.25 over 1.75 s, the picture to black from 1:19 over 1 s):
 
 ```
-ffmpeg -i "waxahatchee-fruits-orig.mp4" -map_metadata -1 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -vf "scale=-2:720" -r 30 -g 30 -keyint_min 30 -sc_threshold 0 -c:a aac -b:a 256k -ar 48000 -movflags +faststart waxahatchee-720p-crf24.mp4
+ffmpeg -i "waxahatchee-fruits-orig.mp4" -map_metadata -1 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -vf "scale=-2:720,fade=t=out:st=79:d=1" -r 30 -g 30 -keyint_min 30 -sc_threshold 0 -af "afade=t=in:st=0:d=0.75,afade=t=out:st=78.25:d=1.75" -c:a aac -b:a 256k -ar 48000 -movflags +faststart waxahatchee-720p-crf24-faded.mp4
 ```
 
 ## Publishing a video's record (`scripts/publish-video.mjs`)
