@@ -24,7 +24,7 @@ function jpegSize(b) {
 test('the concert video: video.json as decided (claude/muxl-concert-plan.md)', () => {
   const v = readVideoJson(path.join(VIDEOS, 'waxahatchee-fruits'));
   assert.equal(v.cardAt, 64, 'the card picture: the frame at 1:04');
-  assert.match(v.clip, /muxl-concert[\\/]waxahatchee-720p-crf24\.mp4$/);
+  assert.match(v.clip, /muxl-concert[\\/]waxahatchee-720p-crf24-faded\.mp4$/, 'the CRF 24 encode with the fades');
   const r = v.record;
   assert.equal(r.title, 'Fruits of My Labor');
   assert.equal(r.artist, 'Waxahatchee');
@@ -33,10 +33,27 @@ test('the concert video: video.json as decided (claude/muxl-concert-plan.md)', (
   assert.deepEqual(r.recording, { date: '2022-05-03', venue: 'Red Rocks Amphitheatre', place: 'Morrison, CO', source: 'A phone in the audience' });
 });
 
+test('the second video: video.json as decided (claude/muxl-concert-live-notes.md, "The second video")', () => {
+  const v = readVideoJson(path.join(VIDEOS, 'otis-one-more-short-song'));
+  assert.equal(v.cardAt, 221.45, 'the card picture: 3:41, frame 13 of that second');
+  assert.match(v.clip, /otis-taylor-dazzle[\\/]otis-720p-crf24-faded\.mp4$/, 'the CRF 24 encode with the fades');
+  const r = v.record;
+  assert.equal(r.title, 'One More Short Song');
+  assert.equal(r.artist, 'Otis Taylor Band');
+  assert.equal(r.album, 'Dazzle, the early show');
+  assert.deepEqual(r.credits, [{ role: 'Cello solo', name: 'Beth Rosbach' }, { role: 'Violin solo', name: 'Anne Harris' }], 'Beth played first');
+  assert.deepEqual(r.links, [{ label: 'Otis Taylor', url: 'https://www.otistaylor.com/' }, { label: 'Dazzle', url: 'https://www.dazzledenver.com/' }]);
+  assert.deepEqual(r.recording, { date: '2017-06-01', venue: 'Dazzle', place: 'Denver, CO', source: 'An Olympus LS-20M in the audience' });
+  assert.deepEqual(r.tags, ['event:concert', 'genre:blues']);
+  assert.match(r.description, /We're gonna do one more short song/);
+  assert.equal(r.contentRights.license, undefined, 'no license: the performance and the song are others\'');
+});
+
 test('the poster is the first frame and the card picture the frame at cardAt, both 960 x 540', () => {
   const [poster, card] = pictureArgs('clip.mp4', 'out', 64);
   assert.deepEqual(poster.slice(0, 4), ['-ss', '0', '-i', 'clip.mp4']);
   assert.deepEqual(card.slice(0, 4), ['-ss', '64', '-i', 'clip.mp4']);
+  assert.deepEqual(pictureArgs('clip.mp4', 'out', 221.45)[1].slice(0, 2), ['-ss', '221.45'], 'a card picture between whole seconds');
   for (const a of [poster, card]) assert.ok(a.includes('scale=960:540'));
   assert.match(poster.at(-1), /poster\.jpg$/);
   assert.match(card.at(-1), /card\.jpg$/);
@@ -77,8 +94,13 @@ for (const name of fs.readdirSync(VIDEOS)) {
         assert.ok(Math.abs(prev.start + prev.duration - t.segments[i].start) < 1e-4, `${t.kind} segment ${i}`);
       }
     }
+    // A keyframe on each whole second: at 30 fps every piece is 30 frames (-g 30); at 29.97 fps the keyframes are
+    // forced on the first frame at or after each second (-force_key_frames), so a piece is 29 or 30 frames and starts
+    // at most one frame after its second. Videos' seconds bar counts on that.
     const v = index.tracks.find((t) => t.kind === 'video');
-    for (const s of v.segments.slice(0, -1)) assert.ok(Math.abs(s.duration - 1) < 0.01, `video piece at ${s.start} lasts ${s.duration} s (a keyframe every second: -g 30 -keyint_min 30 -sc_threshold 0)`);
+    const frame = v.segments[0].duration / v.segments[0].samples;
+    v.segments.forEach((s, i) => assert.ok(s.start >= i - 1e-6 && s.start - i < frame + 1e-6, `video piece ${i} starts at ${s.start} s, not on second ${i}`));
+    for (const s of v.segments.slice(0, -1)) assert.ok(Math.abs(s.duration - 1) <= frame + 1e-6, `video piece at ${s.start} lasts ${s.duration} s, more than a frame off a second`);
   });
 
   test(`${name}: the poster and the card picture, 960 x 540, light`, { skip }, () => {

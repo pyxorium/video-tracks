@@ -12,6 +12,7 @@ byte for byte. In Raku the video renderer tile plays these records, as Tracks pl
 This repo holds the video family's lexicons (`cafe.thunderbird.video.*`, published from thunderbird.cafe), the script
 that publishes them, the script that makes a video's media with MUXL, and the script that publishes a video's record.
 The first video: Waxahatchee, "Fruits of My Labor", live at Red Rocks Amphitheatre, May 3 2022 (`videos/waxahatchee-fruits/`).
+The second: the Otis Taylor Band, "One More Short Song", live at Dazzle, Denver, June 1 2017 (`videos/otis-one-more-short-song/`).
 
 ## The record: `cafe.thunderbird.video.track`
 
@@ -47,7 +48,15 @@ npm run media
 npm run media-check
 ```
 
-(the same as `node --no-warnings scripts/make-media.mjs waxahatchee-fruits`, with `--check` for the second). It writes
+(the same as `node --no-warnings scripts/make-media.mjs waxahatchee-fruits`, with `--check` for the second). For
+another video, name its folder:
+
+```
+node --no-warnings scripts/make-media.mjs otis-one-more-short-song
+node --no-warnings scripts/make-media.mjs otis-one-more-short-song --check
+```
+
+`cardAt` can fall between whole seconds (the second video's is 221.45: 3:41, frame 13 of that second). It writes
 `videos\<name>\media\` (each track's `init.mp4` and pieces, `header.mp4`, `index.json`), `poster.jpg` (the first
 frame) and `card.jpg` (the frame at `cardAt`), both 960 × 540. `--check` runs MUXL twice and says whether every byte
 matched. Each MUXL command runs in a process of its own, and one that crashes is run again (up to three times): MUXL
@@ -61,6 +70,21 @@ encode, 3.3 Mbit/s; the fades chosen by ear in `C:\thunderbird-cafe\muxl-concert
 ```
 ffmpeg -i "waxahatchee-fruits-orig.mp4" -map_metadata -1 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -vf "scale=-2:720,fade=t=out:st=79:d=1" -r 30 -g 30 -keyint_min 30 -sc_threshold 0 -af "afade=t=in:st=0:d=0.75,afade=t=out:st=78.25:d=1.75" -c:a aac -b:a 256k -ar 48000 -movflags +faststart waxahatchee-720p-crf24-faded.mp4
 ```
+
+The second video's encode (in `C:\thunderbird-cafe\otis-taylor-dazzle`, from an Olympus LS-20M's original, already
+1280 x 720 at 29.97 fps). At 29.97 fps there is no frame exactly on each second, so instead of `-g 30` (whose pieces of
+1.001 s would drift off the seconds) a keyframe is forced on the first frame at or after each whole second: a piece is
+29 or 30 frames and starts at most one frame after its second, which is what the seconds bar counts on. CRF 24 from a
+test encode; the same fades as the concert, measured from the end of the tracks (277.34 s of picture, 277.35 s of
+sound):
+
+```
+ffmpeg -i "otis taylor clip 1.mp4" -map_metadata -1 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -force_key_frames "expr:gte(t,n_forced*1)" -sc_threshold 0 -vf "fade=t=out:st=276.34:d=1" -af "afade=t=in:st=0:d=0.75,afade=t=out:st=275.6:d=1.75" -c:a aac -b:a 256k -ar 48000 -movflags +faststart otis-720p-crf24-faded.mp4
+```
+
+A long video makes a large record: every piece is a blob the record lists. The second video's 278 pieces per track
+come to about 75 KB of record (the concert's 80, about 22 KB). atproto's guidance is to keep records to a few dozen KB
+and at most 1 MiB, so a video of much more than ten minutes would want another shape.
 
 ## Publishing a video's record (`scripts/publish-video.mjs`)
 
@@ -99,8 +123,8 @@ npm test
 ```
 
 The lexicon and both publish scripts against stand-in account servers; MUXL's runner (a crash is run again); the MP4
-reading; and, once `npm run media` has been run, the media itself (every file's size and address, the flat MP4, one
-second per piece, the pictures).
+reading; and, once a video's media has been made, the media itself (every file's size and address, the flat MP4, each video
+piece starting within a frame of its second, the pictures).
 
 ## Files
 

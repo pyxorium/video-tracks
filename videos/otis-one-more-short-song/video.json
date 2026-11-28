@@ -1,0 +1,44 @@
+{
+  "about": "The second video (claude/muxl-concert-live-notes.md, \"The second video\"). make-media.mjs reads clip (the CRF 24 encode at 29.97 fps, a keyframe forced on each whole second, the Red Rocks fades measured from the end) and cardAt (3:41, frame 13 of that second); publish-video.mjs reads record (the record's own fields; the media, poster and card picture are added from this folder).",
+  "clip": "../../../otis-taylor-dazzle/otis-720p-crf24-faded.mp4",
+  "cardAt": 221.45,
+  "record": {
+    "title": "One More Short Song",
+    "artist": "Otis Taylor Band",
+    "album": "Dazzle, the early show",
+    "description": "The last song of the early show. Otis said \"We're gonna do one more short song\", and it became an 11-minute jam that opened with solos by Beth Rosbach on cello and Anne Harris on violin, then the whole band. This is the first 4\u00bd minutes. At the end Otis called everyone down to the dance floor; the recorder was set down, and the band played on.",
+    "credits": [
+      {
+        "role": "Cello solo",
+        "name": "Beth Rosbach"
+      },
+      {
+        "role": "Violin solo",
+        "name": "Anne Harris"
+      }
+    ],
+    "links": [
+      {
+        "label": "Otis Taylor",
+        "url": "https://www.otistaylor.com/"
+      },
+      {
+        "label": "Dazzle",
+        "url": "https://www.dazzledenver.com/"
+      }
+    ],
+    "recording": {
+      "date": "2017-06-01",
+      "venue": "Dazzle",
+      "place": "Denver, CO",
+      "source": "An Olympus LS-20M in the audience"
+    },
+    "tags": [
+      "event:concert",
+      "genre:blues"
+    ],
+    "contentRights": {
+      "creditLine": "Filmed by @pyxorium.com from the audience"
+    }
+  }
+}
