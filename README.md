@@ -14,6 +14,12 @@ that publishes them, the script that makes a video's media with MUXL, and the sc
 The first video: Waxahatchee, "Fruits of My Labor", live at Red Rocks Amphitheatre, May 3 2022 (`videos/waxahatchee-fruits/`).
 The second: the Otis Taylor Band, "One More Short Song", live at Dazzle, Denver, June 1 2017 (`videos/otis-one-more-short-song/`).
 
+**Try them in Raku:** [Fruits of My Labor](https://raku.lexicographer.space/#t=at%3A%2F%2Fpyxorium.com%2Fcafe.thunderbird.video.track%2F3n3dr2mezr2oa&a=0)
+(Waxahatchee at Red Rocks, 1:20) and [One More Short Song](https://raku.lexicographer.space/#t=at%3A%2F%2Fpyxorium.com%2Fcafe.thunderbird.video.track%2F3n3falxkk4kp4&a=0)
+(the Otis Taylor Band at Dazzle, 4:37). Raku plays them with **Videos**, a renderer tile from
+[pyxorium/renderer-tiles](https://github.com/pyxorium/renderer-tiles) that fetches one second at a time and checks every
+piece against its address.
+
 ## The record: `cafe.thunderbird.video.track`
 
 `lexicons/cafe.thunderbird.video.track.json`. Record keys are TIDs.
@@ -38,7 +44,9 @@ public, like everything in an atproto account: put up only video you may share.
 
 ## Making a video's media (`scripts/make-media.mjs`)
 
-Node 22 and ffmpeg; Streamplace's prebuilt `muxl.wasm` in `C:\thunderbird-cafe\s2pa-muxl\go\` (or `--wasm`). A video
+Node 22 and ffmpeg, and `muxl.wasm`: the prebuilt WASI build of Streamplace's MUXL tool, `go/muxl.wasm` in
+[streamplace/muxl](https://github.com/streamplace/muxl). Clone it beside this folder as `s2pa-muxl` (so it's at
+`..\s2pa-muxl\go\muxl.wasm`, where `make-media.mjs` looks), or name it with `--wasm`. A video
 is a folder in `videos\` with a `video.json`: `clip` (the encoded clip, relative to the folder: H.264 with a keyframe
 every second, see the encode below), `cardAt` (the second the card picture comes from) and `record` (the record's own
 fields). In this folder:
