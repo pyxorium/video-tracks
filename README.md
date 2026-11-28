@@ -1,0 +1,111 @@
+# Video tracks
+
+A **video track** is a piece of video (a live song, a clip) kept with its media in its author's own atproto account. It
+is a record of the kind `cafe.thunderbird.video.track`, the sibling of
+[`cafe.thunderbird.audio.track`](https://github.com/pyxorium/audio-tracks): the same basic fields and the same
+`recording` section, with the video stored as **MUXL** pieces (DASL's deterministic MP4: one piece per second and
+track, each its own blob with its own address). A player can then fetch only the seconds it plays, check each piece
+against its address as it arrives, play the sound alone (Listen only), and join every piece back into MUXL's flat MP4,
+byte for byte. In Raku the video renderer tile plays these records, as Tracks plays songs.
+
+This repo holds the video family's lexicons (`cafe.thunderbird.video.*`, published from thunderbird.cafe), the script
+that publishes them, the script that makes a video's media with MUXL, and the script that publishes a video's record.
+The first video: Waxahatchee, "Fruits of My Labor", live at Red Rocks Amphitheatre, May 3 2022 (`videos/waxahatchee-fruits/`).
+
+## The record: `cafe.thunderbird.video.track`
+
+`lexicons/cafe.thunderbird.video.track.json`. Record keys are TIDs.
+
+| Field | | |
+|---|---|---|
+| `title` | required | the video's title (for a live song, the song) |
+| `format` | required | how the media is stored: `muxl` (the `muxl` section). Players skip formats they don't know |
+| `createdAt` | required | when the video was added |
+| `artist`, `album`, `duration`, `description`, `tags`, `imageBlob`, `recording` | optional | as in `cafe.thunderbird.audio.track` (`imageBlob` is the card picture) |
+| `width`, `height` | optional | in pixels |
+| `muxl` | for `muxl` | `index` (index.json: each piece's start, duration, size and address), `header` (the flat MP4's header), `flat` (the flat MP4's `cid` and `size`), `tracks` (each: `kind`, `codec`, `init`, `segments`: every piece, in order) |
+| `poster` | optional | the picture shown before it plays: the first frame, so nothing jumps when it starts |
+| `credits` | optional | names to credit, each `{ role, name }`, for example `Written by` Lucinda Williams |
+| `links` | optional | up to 4 web pages, each `{ label, url }` (https); a player shows them as plain labelled links |
+
+Every file is a blob the record lists, so the account server keeps it. Anyone can write one, with any tool. Videos are
+public, like everything in an atproto account: put up only video you may share.
+
+## Making a video's media (`scripts/make-media.mjs`)
+
+Node 22 and ffmpeg; Streamplace's prebuilt `muxl.wasm` in `C:\thunderbird-cafe\s2pa-muxl\go\` (or `--wasm`). A video
+is a folder in `videos\` with a `video.json`: `clip` (the encoded clip, relative to the folder: H.264 with a keyframe
+every second, see the encode below), `cardAt` (the second the card picture comes from) and `record` (the record's own
+fields). In this folder:
+
+```
+npm run media
+npm run media-check
+```
+
+(the same as `node --no-warnings scripts/make-media.mjs waxahatchee-fruits`, with `--check` for the second). It writes
+`videos\<name>\media\` (each track's `init.mp4` and pieces, `header.mp4`, `index.json`), `poster.jpg` (the first
+frame) and `card.jpg` (the frame at `cardAt`), both 960 × 540. `--check` runs MUXL twice and says whether every byte
+matched. Each MUXL command runs in a process of its own, and one that crashes is run again (up to three times): MUXL
+makes the same bytes every time. The media isn't committed (git ignores it): it's made again from the clip, byte for
+byte, and `published.json` keeps the addresses.
+
+The concert's encode (in `C:\thunderbird-cafe\muxl-concert`, from the phone's original; CRF 24 chosen from a test
+encode, 3.3 Mbit/s):
+
+```
+ffmpeg -i "waxahatchee-fruits-orig.mp4" -map_metadata -1 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -vf "scale=-2:720" -r 30 -g 30 -keyint_min 30 -sc_threshold 0 -c:a aac -b:a 256k -ar 48000 -movflags +faststart waxahatchee-720p-crf24.mp4
+```
+
+## Publishing a video's record (`scripts/publish-video.mjs`)
+
+From pyxorium.com, with an app password for that account. In this folder:
+
+```
+node scripts/publish-video.mjs waxahatchee-fruits --dry-run
+$env:BSKY_APP_PASSWORD = Read-Host "App password"
+node scripts/publish-video.mjs waxahatchee-fruits
+```
+
+It refuses before sending anything if a file isn't the one `index.json` lists, if `header.mp4` and the pieces don't
+join into the flat MP4, if a file is over 1 MB, or if the poster or card picture is missing. It uploads the files
+(four at a time), writes the record with each blob labelled as the server stored it, reads the record back, then
+`index.json` and the first video piece (their addresses checked), and writes `videos\<name>\published.json` (commit
+it). Run again, it updates the same record in place (only new files uploaded; a backup of the old record in
+`backups\`). A tile post points at the record by its CID: settle the record before posting it.
+
+## Publishing the lexicons
+
+The names belong to thunderbird.cafe: a TXT record at `_lexicon.video.thunderbird.cafe` with the value
+`did=did:plc:6vxjigxrqizmbo56gojxico3` says so. Then, in this folder:
+
+```
+node scripts/publish-lexicons.mjs --dry-run
+node scripts/publish-lexicons.mjs
+```
+
+Each lexicon is written as a `com.atproto.lexicon.schema` record in thunderbird.cafe's repo (key: its NSID), only when
+it is new or changed, and read back to check. `published.json` (at the top) records what was published: commit it.
+
+## Tests
+
+```
+npm test
+```
+
+The lexicon and both publish scripts against stand-in account servers; MUXL's runner (a crash is run again); the MP4
+reading; and, once `npm run media` has been run, the media itself (every file's size and address, the flat MP4, one
+second per piece, the pictures).
+
+## Files
+
+| | |
+|---|---|
+| `lexicons/` | the lexicons, one file each, named by NSID |
+| `videos/<name>/video.json` | a video: its clip, card frame and record fields; `published.json` once published |
+| `scripts/make-media.mjs` | makes a video's MUXL media, poster and card picture |
+| `scripts/publish-video.mjs` | publishes a video's record from pyxorium.com |
+| `scripts/publish-lexicons.mjs` | publishes the lexicons from thunderbird.cafe |
+| `scripts/lib/` | MUXL's runner, MP4 reading, content addresses (copies, so no packages are needed) |
+| `published.json` | the lexicons as published (written by the lexicon script) |
+| `test/` | the tests (`test/fixtures/`: audio-tracks' lexicon, to compare the shared fields) |

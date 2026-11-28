@@ -1,0 +1,94 @@
+{
+  "lexicon": 1,
+  "id": "cafe.thunderbird.video.track",
+  "description": "A piece of video (a live song, a clip) with its media files on the author's PDS. The sibling of cafe.thunderbird.audio.track.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A piece of video with its media on the author's PDS. The basic fields are cafe.thunderbird.audio.track's (here too `artist` is the performer, not the uploader), with the same optional `recording` section for live recordings. `format` says how the media is stored; today \"muxl\": DASL's MUXL pieces, one per keyframe group and track, each its own blob, so a player can fetch only the seconds it plays and check each piece against its address.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["title", "format", "createdAt"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 256, "description": "The video's title (for a live song, the song)." },
+          "artist": { "type": "string", "minLength": 1, "maxLength": 256, "description": "The performer (for example the band), not the account that uploaded it." },
+          "album": { "type": "string", "maxLength": 256, "description": "The show, tour or album it belongs to." },
+          "duration": { "type": "integer", "minimum": 1, "description": "Duration in seconds." },
+          "width": { "type": "integer", "minimum": 1, "maximum": 8192, "description": "The video's width in pixels." },
+          "height": { "type": "integer", "minimum": 1, "maximum": 8192, "description": "The video's height in pixels." },
+          "format": { "type": "string", "maxLength": 32, "knownValues": ["muxl"], "description": "How the media is stored: \"muxl\" (the `muxl` section). Players skip formats they don't know." },
+          "muxl": { "type": "ref", "ref": "#muxl" },
+          "poster": { "type": "blob", "accept": ["image/jpeg", "image/png", "image/webp"], "maxSize": 1000000, "description": "A picture shown before the video plays: its first frame, so nothing jumps when it starts." },
+          "imageBlob": { "type": "blob", "accept": ["image/png", "image/jpeg", "image/webp", "image/gif"], "maxSize": 10000000, "description": "The card picture (a frame chosen to stand for the video)." },
+          "credits": { "type": "array", "maxLength": 12, "items": { "type": "ref", "ref": "#credit" }, "description": "Names to credit, for example the songwriter of a cover, or the act a band opened for. Names only." },
+          "links": { "type": "array", "maxLength": 4, "items": { "type": "ref", "ref": "#link" }, "description": "Web pages about the video's subjects, for example the band's and the venue's sites. A player shows them as plain labelled links." },
+          "description": { "type": "string", "maxLength": 5000, "description": "Notes about the video." },
+          "tags": { "type": "array", "maxLength": 20, "items": { "type": "string", "maxLength": 50 }, "description": "The creator's tags." },
+          "recording": { "type": "ref", "ref": "#recording" },
+          "createdAt": { "type": "string", "format": "datetime", "description": "When the video was added." }
+        }
+      }
+    },
+    "muxl": {
+      "type": "object",
+      "description": "MUXL media (https://dasl.ing): each track as an init segment plus one canonical segment per keyframe group. The header followed by the segments in keyframe-group order (for each group, every track by track id) is exactly MUXL's flat MP4, whose address is `flat`.",
+      "required": ["index", "header", "flat", "tracks"],
+      "properties": {
+        "index": { "type": "blob", "accept": ["application/json", "application/octet-stream", "text/plain"], "maxSize": 2000000, "description": "index.json: each piece's start, duration, size and address, in the order the players use." },
+        "header": { "type": "blob", "accept": ["*/*"], "maxSize": 10000000, "description": "The flat MP4's header (header.mp4)." },
+        "flat": { "type": "ref", "ref": "#flat" },
+        "tracks": { "type": "array", "minLength": 1, "maxLength": 8, "items": { "type": "ref", "ref": "#muxlTrack" } }
+      }
+    },
+    "flat": {
+      "type": "object",
+      "description": "MUXL's flat MP4, which the header and the segments join into (not stored as a file of its own).",
+      "required": ["cid", "size"],
+      "properties": {
+        "cid": { "type": "string", "format": "cid", "description": "Its address (raw codec, sha-256), as a blob of those bytes would have." },
+        "size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "muxlTrack": {
+      "type": "object",
+      "required": ["kind", "codec", "init", "segments"],
+      "properties": {
+        "kind": { "type": "string", "knownValues": ["video", "audio"], "maxLength": 16 },
+        "codec": { "type": "string", "maxLength": 64, "description": "The codec string, for example avc1.64001f or mp4a.40.2." },
+        "init": { "type": "blob", "accept": ["*/*"], "maxSize": 1000000, "description": "The track's init segment (init.mp4)." },
+        "segments": { "type": "array", "minLength": 1, "maxLength": 10000, "items": { "type": "blob", "accept": ["*/*"], "maxSize": 5000000 }, "description": "The track's canonical segments, one per keyframe group, in order." }
+      }
+    },
+    "credit": {
+      "type": "object",
+      "required": ["role", "name"],
+      "properties": {
+        "role": { "type": "string", "minLength": 1, "maxLength": 64, "description": "For example \"Written by\" or \"Opening for\"." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "link": {
+      "type": "object",
+      "required": ["label", "url"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 64, "description": "What the page is, for example the band's name." },
+        "url": { "type": "string", "format": "uri", "maxLength": 2000, "description": "An https address." }
+      }
+    },
+    "recording": {
+      "type": "object",
+      "description": "Where and how a live recording was made (as cafe.thunderbird.audio.track's).",
+      "properties": {
+        "date": { "type": "string", "maxLength": 10, "description": "The performance date: YYYY-MM-DD, YYYY-MM or YYYY." },
+        "venue": { "type": "string", "maxLength": 256 },
+        "place": { "type": "string", "maxLength": 256, "description": "City and state or country." },
+        "set": { "type": "string", "maxLength": 64, "description": "For example Set 1, Set 2, Encore." },
+        "taper": { "type": "string", "maxLength": 256, "description": "Who recorded it." },
+        "source": { "type": "string", "maxLength": 1000, "description": "How it was recorded (for example a phone in the audience), and the lineage." },
+        "archiveUrl": { "type": "string", "format": "uri", "maxLength": 2000, "description": "The show's page." },
+        "policyUrl": { "type": "string", "format": "uri", "maxLength": 2000, "description": "The performer's sharing policy." }
+      }
+    }
+  }
+}

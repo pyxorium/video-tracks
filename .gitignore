@@ -1,0 +1,10 @@
+node_modules/
+commit-*.txt
+/work/
+/backups/
+# Each video's media and pictures are made again, byte for byte, by make-media.mjs from the clip (its published.json
+# keeps the addresses); the clips themselves stay in C:\thunderbird-cafe\muxl-concert.
+/videos/*/media/
+/videos/*/poster.jpg
+/videos/*/card.jpg
+*.mp4

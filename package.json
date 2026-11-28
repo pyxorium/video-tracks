@@ -1,0 +1,18 @@
+{
+  "name": "video-tracks",
+  "version": "0.1.0",
+  "description": "The cafe.thunderbird.video.* lexicons (videos kept with their MUXL media on the author's own PDS), their publish script, and the scripts that make a video's media and publish its record",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "media": "node --no-warnings scripts/make-media.mjs waxahatchee-fruits",
+    "media-check": "node --no-warnings scripts/make-media.mjs waxahatchee-fruits --check",
+    "publish-lexicons": "node scripts/publish-lexicons.mjs",
+    "publish-video": "node scripts/publish-video.mjs waxahatchee-fruits"
+  }
+}

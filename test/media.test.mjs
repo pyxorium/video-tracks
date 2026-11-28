@@ -1,0 +1,91 @@
+// Checks the media make-media.mjs made for each video in videos\ (skipped for a video until it has been run).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cidFromDigest, sha256 } from '../scripts/lib/cid.js';
+import { readVideoJson, pictureArgs, MAX_PIECE_BYTES } from '../scripts/make-media.mjs';
+
+const VIDEOS = fileURLToPath(new URL('../videos/', import.meta.url));
+const cidOf = async (bytes) => cidFromDigest(await sha256(bytes));
+
+/** A JPEG's width and height (from its first SOF marker). */
+function jpegSize(b) {
+  for (let i = 2; i < b.length - 9;) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+test('the concert video: video.json as decided (claude/muxl-concert-plan.md)', () => {
+  const v = readVideoJson(path.join(VIDEOS, 'waxahatchee-fruits'));
+  assert.equal(v.cardAt, 64, 'the card picture: the frame at 1:04');
+  assert.match(v.clip, /muxl-concert[\\/]waxahatchee-720p-crf24\.mp4$/);
+  const r = v.record;
+  assert.equal(r.title, 'Fruits of My Labor');
+  assert.equal(r.artist, 'Waxahatchee');
+  assert.deepEqual(r.credits, [{ role: 'Written by', name: 'Lucinda Williams' }, { role: 'Opening for', name: 'Jason Isbell and the 400 Unit' }]);
+  assert.deepEqual(r.links.map((l) => l.label), ['Waxahatchee', 'Red Rocks Amphitheatre'], 'two outlinks only: the band and the place');
+  assert.deepEqual(r.recording, { date: '2022-05-03', venue: 'Red Rocks Amphitheatre', place: 'Morrison, CO', source: 'A phone in the audience' });
+});
+
+test('the poster is the first frame and the card picture the frame at cardAt, both 960 x 540', () => {
+  const [poster, card] = pictureArgs('clip.mp4', 'out', 64);
+  assert.deepEqual(poster.slice(0, 4), ['-ss', '0', '-i', 'clip.mp4']);
+  assert.deepEqual(card.slice(0, 4), ['-ss', '64', '-i', 'clip.mp4']);
+  for (const a of [poster, card]) assert.ok(a.includes('scale=960:540'));
+  assert.match(poster.at(-1), /poster\.jpg$/);
+  assert.match(card.at(-1), /card\.jpg$/);
+});
+
+for (const name of fs.readdirSync(VIDEOS)) {
+  const dir = path.join(VIDEOS, name);
+  const INDEX = path.join(dir, 'media', 'index.json');
+  const skip = fs.existsSync(INDEX) ? false : `no media yet for ${name}: run make-media.mjs ${name}`;
+  const read = (rel) => fs.readFileSync(path.join(dir, rel));
+
+  test(`${name}: every file in index.json is there, with its size and address, none over 1 MB`, { skip }, async () => {
+    const index = JSON.parse(fs.readFileSync(INDEX, 'utf8'));
+    for (const e of [index.header, ...index.tracks.flatMap((t) => [t.init, ...t.segments])]) {
+      const bytes = read(e.path);
+      assert.equal(bytes.length, e.bytes, e.path);
+      assert.equal(await cidOf(bytes), e.cid, e.path);
+      assert.ok(bytes.length <= MAX_PIECE_BYTES, `${e.path} is over 1 MB`);
+    }
+  });
+
+  test(`${name}: header.mp4 + the pieces in GoP order is MUXL's flat MP4`, { skip }, async () => {
+    const index = JSON.parse(fs.readFileSync(INDEX, 'utf8'));
+    const parts = [read(index.header.path)];
+    for (let g = 0; g < index.gops; g++) for (const t of index.tracks) parts.push(read(t.segments[g].path));
+    const joined = Buffer.concat(parts);
+    assert.equal(joined.length, index.flat.bytes);
+    assert.equal(await cidOf(joined), index.flat.cid);
+  });
+
+  test(`${name}: one-second pieces that follow on, a video and an audio track`, { skip }, () => {
+    const index = JSON.parse(fs.readFileSync(INDEX, 'utf8'));
+    assert.deepEqual(index.tracks.map((t) => t.kind).sort(), ['audio', 'video']);
+    for (const t of index.tracks) {
+      assert.equal(t.segments.length, index.gops, t.kind);
+      for (let i = 1; i < t.segments.length; i++) {
+        const prev = t.segments[i - 1];
+        assert.ok(Math.abs(prev.start + prev.duration - t.segments[i].start) < 1e-4, `${t.kind} segment ${i}`);
+      }
+    }
+    const v = index.tracks.find((t) => t.kind === 'video');
+    for (const s of v.segments.slice(0, -1)) assert.ok(Math.abs(s.duration - 1) < 0.01, `video piece at ${s.start} lasts ${s.duration} s (a keyframe every second: -g 30 -keyint_min 30 -sc_threshold 0)`);
+  });
+
+  test(`${name}: the poster and the card picture, 960 x 540, light`, { skip }, () => {
+    for (const f of ['poster.jpg', 'card.jpg']) {
+      const b = read(f);
+      assert.deepEqual(jpegSize(b), { width: 960, height: 540 }, f);
+      assert.ok(b.length < 200 * 1024, `${f} is ${b.length} bytes`);
+    }
+  });
+}
