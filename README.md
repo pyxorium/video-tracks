@@ -90,6 +90,31 @@ sound):
 ffmpeg -i "otis taylor clip 1.mp4" -map_metadata -1 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -force_key_frames "expr:gte(t,n_forced*1)" -sc_threshold 0 -vf "fade=t=out:st=276.34:d=1" -af "afade=t=in:st=0:d=0.75,afade=t=out:st=275.6:d=1.75" -c:a aac -b:a 256k -ar 48000 -movflags +faststart otis-720p-crf24-faded.mp4
 ```
 
+### A signed video (S2PA)
+
+A video whose pieces are signed (S2PA, `claude/s2pa-video-plan.md`): its `video.json` also has `signed`, the folder
+of the same clip's signed pieces, relative to the video's folder (`track1-0001.m4s` … picture, `track2-0001.m4s` …
+sound, as `C:\thunderbird-cafe\muxl-signed\sign-pieces.mjs` writes them, after signing with the account's key and
+checking every piece with `muxl verify`). `make-media.mjs` runs MUXL on the clip as for any video, then checks that
+each signed piece is exactly a C2PA box followed by its own unsigned piece, byte for byte (so the pieces are this
+clip's), and uses the signed bytes: in `media\`, in `index.json` (sizes and addresses; `"signed": "s2pa"`) and in the
+flat MP4. The flat MP4's header is made for the signed pieces with `muxl metafile` and `muxl flat-header` (`muxl
+wrap` crashes on a clip this long; the header is the same as `segment --flat` makes). The first signed video,
+"Doodle-Oop" (`videos\doodle-oop`), from thunderbirdwine.bsky.social's `s2pa` key:
+
+```
+node --no-warnings scripts/make-media.mjs doodle-oop --wasm ..\muxl-signed\muxl.wasm
+```
+
+Its encode (in `C:\thunderbird-cafe\muxl-signed`, from the phone's original: 0:03 to 1:19; the phone's wrong
+rotation flag cleared; 29.75 fps, a keyframe forced on the first frame at or after each second; both tracks reset to
+start at 0 after the trim, since ffmpeg 8 otherwise starts the picture a frame late; the fades from
+`C:\thunderbird-cafe\muxl-signed\fade-tuner-doodle.html`):
+
+```
+ffmpeg -display_rotation:v:0 0 -noautorotate -ss 3 -i "20180609_211320.mp4" -t 76 -map_metadata -1 -map 0:v:0 -map 0:a:0 -c:v libx264 -preset slow -crf 24 -maxrate 4.5M -bufsize 4.5M -profile:v high -pix_fmt yuv420p -vf "setpts=PTS-STARTPTS,scale=-2:720,fade=t=out:st=74:d=2" -force_key_frames "expr:gte(t,n_forced)" -sc_threshold 0 -af "asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.75,afade=t=out:st=73:d=3" -c:a aac -b:a 256k -ar 48000 -movflags +faststart "doodle-oop-720p-crf24-faded.mp4"
+```
+
 A long video makes a large record: every piece is a blob the record lists. The second video's 278 pieces per track
 come to about 75 KB of record (the concert's 80, about 22 KB). atproto's guidance is to keep records to a few dozen KB
 and at most 1 MiB, so a video of much more than ten minutes would want another shape.
@@ -131,7 +156,8 @@ npm test
 ```
 
 The lexicon and both publish scripts against stand-in account servers; MUXL's runner (a crash is run again); the MP4
-reading; and, once a video's media has been made, the media itself (every file's size and address, the flat MP4, each video
+reading; signed pieces (a signed piece of another clip, an unsigned, missing or extra one all stop
+`make-media.mjs`); and, once a video's media has been made, the media itself (every file's size and address, the flat MP4, each video
 piece starting within a frame of its second, the pictures).
 
 ## Files
@@ -139,7 +165,7 @@ piece starting within a frame of its second, the pictures).
 | | |
 |---|---|
 | `lexicons/` | the lexicons, one file each, named by NSID |
-| `videos/<name>/video.json` | a video: its clip, card frame and record fields; `published.json` once published |
+| `videos/<name>/video.json` | a video: its clip, card frame and record fields (and `signed`, for a signed video); `published.json` once published |
 | `scripts/make-media.mjs` | makes a video's MUXL media, poster and card picture |
 | `scripts/publish-video.mjs` | publishes a video's record from pyxorium.com |
 | `scripts/publish-lexicons.mjs` | publishes the lexicons from thunderbird.cafe |

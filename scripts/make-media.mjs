@@ -14,6 +14,12 @@
 //   poster.jpg    960 x 540, the clip's first frame (shown before play; a later frame would jump when it starts);
 //   card.jpg      960 x 540, the frame at cardAt (the card picture: the record's imageBlob).
 // --wasm sets where muxl.wasm is (default ..\s2pa-muxl\go\muxl.wasm).
+//
+// Signed videos (S2PA, claude/s2pa-video-plan.md): video.json's "signed" names a folder of the same clip's pieces,
+// each signed (track<id>-0001.m4s …, as C:\thunderbird-cafe\muxl-signed\sign-pieces.mjs writes them). Each must be
+// exactly a C2PA box followed by this script's own unsigned piece, byte for byte (so they are this clip's pieces);
+// the signed bytes are then used everywhere, and the flat MP4's header is made for them with muxl metafile and
+// flat-header (muxl wrap crashes on a clip this long; the header is the same as segment --flat's).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,7 +46,61 @@ export function readVideoJson(dir) {
   if (typeof v.clip !== 'string' || !v.clip) throw new Error('video.json needs "clip": the encoded clip, relative to its folder');
   if (!Number.isFinite(v.cardAt) || v.cardAt < 0) throw new Error('video.json needs "cardAt": the second the card picture comes from');
   if (!v.record || typeof v.record.title !== 'string' || !v.record.title.trim()) throw new Error('video.json needs "record" with a title');
-  return { ...v, clipPath: path.resolve(dir, v.clip) };
+  if (v.signed !== undefined && (typeof v.signed !== 'string' || !v.signed)) throw new Error('video.json\'s "signed", if given, names the folder of signed pieces, relative to its folder');
+  return { ...v, clipPath: path.resolve(dir, v.clip), signedPath: v.signed ? path.resolve(dir, v.signed) : null };
+}
+
+/** The C2PA manifest box's uuid (the box an S2PA-signed piece starts with). */
+export const C2PA_UUID = 'd8fec3d61b0e483c92975828877ec481';
+
+/** A signed piece split into its C2PA box and the rest; null if it doesn't start with one. */
+export function splitSigned(bytes) {
+  if (bytes.length < 24 || bytes.toString('latin1', 4, 8) !== 'uuid' || bytes.toString('hex', 8, 24) !== C2PA_UUID) return null;
+  const size = bytes.readUInt32BE(0);
+  if (size < 24 || size > bytes.length) return null;
+  return { box: bytes.subarray(0, size), rest: bytes.subarray(size) };
+}
+
+/**
+ * Swap each piece of `result` (from muxClip) for its signed copy in `signedDir` (track<id>-NNNN.m4s, numbered from
+ * 1). Each signed copy must be a C2PA box + exactly the unsigned piece; any missing, extra or different file stops
+ * it. A track<id>-init.mp4 there, if any, must equal MUXL's own init. Returns { pieces, boxBytes: [min, max] }.
+ */
+export function useSignedPieces(result, signedDir) {
+  if (!fs.existsSync(signedDir)) throw new Error(`no folder of signed pieces at ${signedDir} (video.json's "signed")`);
+  const name = (id, n) => `track${id}-${String(n).padStart(4, '0')}.m4s`;
+  let pieces = 0, min = Infinity, max = 0;
+  for (const t of result.tracks) {
+    const init = path.join(signedDir, `track${t.trackId}-init.mp4`);
+    if (fs.existsSync(init) && !fs.readFileSync(init).equals(t.init)) throw new Error(`${path.basename(init)} in the signed folder isn't MUXL's init for track ${t.trackId}: were the pieces made from another clip?`);
+    t.segments.forEach((s, g) => {
+      const file = path.join(signedDir, name(t.trackId, g + 1));
+      if (!fs.existsSync(file)) throw new Error(`the signed folder has no ${path.basename(file)} (${t.kind}, second ${g + 1})`);
+      const signed = fs.readFileSync(file);
+      const parts = splitSigned(signed);
+      if (!parts) throw new Error(`${path.basename(file)} doesn't start with a C2PA box: it isn't signed`);
+      if (!parts.rest.equals(s.bytes)) throw new Error(`${path.basename(file)} isn't this clip's ${t.kind} piece ${g + 1} with a signature in front: were the pieces made from another clip?`);
+      s.bytes = signed;
+      pieces++; min = Math.min(min, parts.box.length); max = Math.max(max, parts.box.length);
+    });
+    const extra = path.join(signedDir, name(t.trackId, t.segments.length + 1));
+    if (fs.existsSync(extra)) throw new Error(`the signed folder has more ${t.kind} pieces than the clip (${path.basename(extra)})`);
+  }
+  return { pieces, boxBytes: [min, max] };
+}
+
+/** The flat MP4's header for the pieces as they now are (signed): muxl metafile over them in GoP order, then
+ *  flat-header. Sets result.header and result.flat (header + the pieces). */
+export function headerForPieces(result, wasm, workDir) {
+  const body = [];
+  for (let g = 0; g < result.gops; g++) for (const t of result.tracks) body.push(t.segments[g].bytes);
+  fs.writeFileSync(path.join(workDir, 'pieces.m4s'), Buffer.concat(body));
+  runMuxl(wasm, workDir, ['metafile', '/w/pieces.m4s'], { stdoutFile: path.join(workDir, 'pieces.drisl') });
+  runMuxl(wasm, workDir, ['flat-header', '/w/pieces.drisl'], { stdoutFile: path.join(workDir, 'header.mp4') });
+  const header = fs.readFileSync(path.join(workDir, 'header.mp4'));
+  if (header.length < 16 || header.toString('latin1', 4, 8) !== 'ftyp') throw new Error('muxl flat-header gave no header');
+  result.header = header;
+  result.flat = Buffer.concat([header, ...body]);
 }
 
 function parseArgs(argv) {
@@ -141,6 +201,7 @@ async function writeMedia(result, dir, sourceName) {
     source: sourceName,
     gops: result.gops,
     duration: 0,
+    ...(result.signed ? { signed: 's2pa' } : {}),
     header: await write('media/header.mp4', result.header),
     flat: await fileEntry(result.flat, null),
     tracks: [],
@@ -204,11 +265,20 @@ async function main() {
   if (!fs.existsSync(v.clipPath)) throw new Error(`no clip at ${v.clipPath} (video.json's "clip")`);
   if (!fs.existsSync(opts.wasm)) throw new Error(`no muxl.wasm at ${opts.wasm} (C:\\thunderbird-cafe\\s2pa-muxl\\go\\muxl.wasm, or name it with --wasm)`);
   const work = path.join(REPO, 'work', opts.name);
+  // MUXL on the clip, then (for a signed video) the signed pieces in place of its own, with their header.
+  const make = async (workDir) => {
+    const result = await muxClip(v.clipPath, opts.wasm, workDir);
+    if (v.signedPath) {
+      result.signed = useSignedPieces(result, v.signedPath);
+      headerForPieces(result, opts.wasm, workDir);
+    }
+    return result;
+  };
 
   if (opts.check) {
     const dirs = [];
     for (const run of ['check-1', 'check-2']) {
-      const result = await muxClip(v.clipPath, opts.wasm, path.join(work, run, 'muxl'));
+      const result = await make(path.join(work, run, 'muxl'));
       await writeMedia(result, path.join(work, run, 'out'), path.basename(v.clipPath));
       dirs.push(path.join(work, run, 'out'));
     }
@@ -220,12 +290,13 @@ async function main() {
     return;
   }
 
-  const result = await muxClip(v.clipPath, opts.wasm, path.join(work, 'muxl'));
+  const result = await make(path.join(work, 'muxl'));
   const index = await writeMedia(result, dir, path.basename(v.clipPath));
   for (const args of pictureArgs(v.clipPath, dir, v.cardAt)) ffmpeg(args);
 
   const kb = (n) => `${Math.round(n / 1024)} KB`;
   console.log(`MUXL: ${result.catalog.map((t) => `${t.kind} ${t.codec} ${t.detail}`).join('; ')}`);
+  if (result.signed) console.log(`Signed (S2PA): all ${result.signed.pieces} pieces are this clip's own with a C2PA box in front (${result.signed.boxBytes[0]} to ${result.signed.boxBytes[1]} bytes); the header made for them.`);
   console.log(`${index.gops} pieces per track, ${index.duration.toFixed(2)} s. Flat MP4 ${(index.flat.bytes / 1048576).toFixed(2)} MB = header ${kb(index.header.bytes)} + the pieces.`);
   let over = 0;
   for (const t of index.tracks) {

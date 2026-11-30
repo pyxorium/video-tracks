@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 
 const CHILD = fileURLToPath(new URL('./muxl-child.mjs', import.meta.url));
 
-/** Run one muxl command; returns { code, stdout, stderr, tries }. */
-export function runMuxl(wasmPath, workDir, args, { tries = 3, spawn = spawnSync } = {}) {
+/** Run one muxl command; returns { code, stdout, stderr, tries }. With stdoutFile, muxl's stdout goes to that file
+ *  as bytes instead (for its binary output: metafile, flat-header). */
+export function runMuxl(wasmPath, workDir, args, { tries = 3, spawn = spawnSync, stdoutFile = null } = {}) {
+  const env = stdoutFile ? { ...process.env, MUXL_STDOUT: stdoutFile } : process.env;
   let last = null;
   for (let attempt = 1; attempt <= tries; attempt++) {
-    const r = spawn(process.execPath, ['--no-warnings', CHILD, wasmPath, workDir, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const r = spawn(process.execPath, ['--no-warnings', CHILD, wasmPath, workDir, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env });
     if (r.error) throw new Error(`could not start Node for muxl (${r.error.message})`);
     last = r;
     if (r.status === 0) return { code: 0, stdout: r.stdout || '', stderr: r.stderr || '', tries: attempt };
