@@ -49,6 +49,23 @@ test('the second video: video.json as decided (claude/muxl-concert-live-notes.md
   assert.equal(r.contentRights.license, undefined, 'no license: the performance and the song are others\'');
 });
 
+test('the signed video: video.json as decided (claude/s2pa-video-plan.md, step 3c)', () => {
+  const v = readVideoJson(path.join(VIDEOS, 'doodle-oop'));
+  assert.equal(v.cardAt, 52, 'the card picture: 0:52, the church tower, the lit stage and the projections');
+  assert.match(v.clip, /muxl-signed[\\/]doodle-oop-720p-crf24-faded\.mp4$/, 'the CRF 24 encode with the fades');
+  assert.match(v.signedPath, /muxl-signed[\\/]signed$/, 'its pieces, signed by thunderbirdwine.bsky.social');
+  const r = v.record;
+  assert.equal(r.title, '(The World Is A Little Bit Under The Weather) Doodle-Oop');
+  assert.equal(r.artist, 'NOLA Central All-Stars');
+  assert.equal(r.album, 'Central Jazz 2018');
+  assert.deepEqual(r.credits, [{ role: 'A song by', name: 'The Meters' }, { role: 'Superjam', name: 'Ivan Neville, Ian Neville, George Porter Jr., Nick Daniels III, Tony Hall, Alvin Ford Jr.' }]);
+  assert.deepEqual(r.links.map((l) => l.url), ['https://www.jambase.com/article/central-jazz-summer-festival-announces-2018-lineup', 'https://liveforlivemusic.com/news/exclusive-central-jazz-2018/']);
+  assert.deepEqual(r.recording, { date: '2018-06-09', venue: 'Central Jazz', place: 'Central City, CO', source: 'A phone in the audience' });
+  assert.deepEqual(r.tags, ['event:concert', 'genre:funk', 'lang:en']);
+  assert.match(r.description, /signed with S2PA by thunderbirdwine\.bsky\.social/);
+  assert.equal(r.contentRights.license, undefined, 'no license: the performance and the song are others\'');
+});
+
 test('the poster is the first frame and the card picture the frame at cardAt, both 960 x 540', () => {
   const [poster, card] = pictureArgs('clip.mp4', 'out', 64);
   assert.deepEqual(poster.slice(0, 4), ['-ss', '0', '-i', 'clip.mp4']);

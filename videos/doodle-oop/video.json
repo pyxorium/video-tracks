@@ -1,0 +1,46 @@
+{
+  "about": "The signed video (claude/s2pa-video-plan.md). make-media.mjs reads clip (the CRF 24 encode with the owner's fades), signed (the same clip's pieces, each signed with S2PA by thunderbirdwine.bsky.social's s2pa key, from C:\\thunderbird-cafe\\muxl-signed\\sign-pieces.mjs) and cardAt; publish-video.mjs reads record (the record's own fields; the media, poster and card picture are added from this folder).",
+  "clip": "../../../muxl-signed/doodle-oop-720p-crf24-faded.mp4",
+  "signed": "../../../muxl-signed/signed",
+  "cardAt": 52,
+  "record": {
+    "title": "(The World Is A Little Bit Under The Weather) Doodle-Oop",
+    "artist": "NOLA Central All-Stars",
+    "album": "Central Jazz 2018",
+    "credits": [
+      {
+        "role": "A song by",
+        "name": "The Meters"
+      },
+      {
+        "role": "Superjam",
+        "name": "Ivan Neville, Ian Neville, George Porter Jr., Nick Daniels III, Tony Hall, Alvin Ford Jr."
+      }
+    ],
+    "links": [
+      {
+        "label": "JamBase: Central Jazz 2018",
+        "url": "https://www.jambase.com/article/central-jazz-summer-festival-announces-2018-lineup"
+      },
+      {
+        "label": "Live for Live Music: Central Jazz 2018",
+        "url": "https://liveforlivemusic.com/news/exclusive-central-jazz-2018/"
+      }
+    ],
+    "recording": {
+      "date": "2018-06-09",
+      "venue": "Central Jazz",
+      "place": "Central City, CO",
+      "source": "A phone in the audience"
+    },
+    "tags": [
+      "event:concert",
+      "genre:funk",
+      "lang:en"
+    ],
+    "description": "Filmed by pyxorium.com. Every second of this video is signed with S2PA by thunderbirdwine.bsky.social, whose DID document lists the signing key as #s2pa, so each piece carries its own proof of who vouches for it.",
+    "contentRights": {
+      "creditLine": "Filmed by @pyxorium.com from the audience"
+    }
+  }
+}
