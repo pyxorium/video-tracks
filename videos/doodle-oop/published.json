@@ -4,11 +4,17 @@
     "did": "did:plc:rqbqpaaluty5v47jwciowpik"
   },
   "uri": "at://did:plc:rqbqpaaluty5v47jwciowpik/cafe.thunderbird.video.track/3n3l4rodhakw5",
-  "cid": "bafyreifftte3z5r3dkfz667afx5og5mrbofkvbhh2vmljsjjlmrur6jpqy",
+  "cid": "bafyreigisecbxqagg4z5s7birucrkqcbl4odlwtsxxrzm7zovlipjhz6xe",
   "flat": "bafkreierhknigcam3axh3vqnnphuye7i5jkg2nd75757yvcvr5j5nbwhgq",
   "files": 158,
-  "bytes": 31869555,
-  "publishedAt": "2026-12-01T01:45:50.035Z",
+  "bytes": 31883267,
+  "revisedAt": "2026-12-04T22:02:53.246Z",
   "raku": "https://raku.lexicographer.space/#t=at%3A%2F%2Fdid%3Aplc%3Arqbqpaaluty5v47jwciowpik%2Fcafe.thunderbird.video.track%2F3n3l4rodhakw5&a=0",
-  "earlier": []
+  "earlier": [
+    {
+      "uri": "at://did:plc:rqbqpaaluty5v47jwciowpik/cafe.thunderbird.video.track/3n3l4rodhakw5",
+      "cid": "bafyreifftte3z5r3dkfz667afx5og5mrbofkvbhh2vmljsjjlmrur6jpqy",
+      "replacedAt": "2026-12-04T22:02:53.246Z"
+    }
+  ]
 }
