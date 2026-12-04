@@ -234,3 +234,35 @@ test("refused: another account's password, a file that isn't index.json's, a pie
   assert.equal(r.changed, false);
   assert.equal(count(stop, 'uploadBlob'), 0);
 });
+
+// The BLAKE3 round (claude/muxl-blake3-round-notes.md, B4): Doodle-Oop's record updated in place once its index.json
+// carries BLAKE3 labels. Only index.json is new; every piece is already a blob of the record. (Skipped without
+// Doodle-Oop's media.)
+const DOODLE = fileURLToPath(new URL('../videos/doodle-oop/', import.meta.url));
+const skipDoodle = existsSync(join(DOODLE, 'media', 'index.json')) && existsSync(join(DOODLE, 'card.jpg')) ? false : 'no media for doodle-oop';
+test('Doodle-Oop relabelled: the record updated in place, only index.json uploaded, swapRecord, every piece the same', { skip: skipDoodle }, async () => {
+  const { labelIndex, withoutLabels, indexText } = await import('../scripts/label-blake3.mjs');
+  const disk = (rel) => new Uint8Array(readFileSync(join(DOODLE, rel)));
+  const onDisk = JSON.parse(readFileSync(join(DOODLE, 'media', 'index.json'), 'utf8'));
+  const unlabelled = new TextEncoder().encode(indexText(withoutLabels(onDisk)));
+  const labelled = new TextEncoder().encode(indexText((await labelIndex(withoutLabels(onDisk), disk)).index));
+  const withIndex = (bytes) => (rel) => (rel === 'media/index.json' ? bytes : disk(rel));
+  const s = server();
+  const st = store();
+  const backups = [];
+  const opts = (bytes) => base(s, st, { name: 'doodle-oop', dir: DOODLE, readFile: withIndex(bytes), saveBackup: (f) => backups.push(f) });
+  const first = await runPublish(opts(unlabelled));
+  const uploadsBefore = count(s, 'uploadBlob');
+  const old = s.records.get(`${COLLECTION}/${KEY}`);
+  const second = await runPublish(opts(labelled));
+  assert.equal(second.changed, true);
+  assert.equal(second.uri, first.uri, 'the same address');
+  assert.equal(count(s, 'uploadBlob') - uploadsBefore, 1, 'only index.json uploaded');
+  assert.equal(count(s, 'putRecord'), 1, 'putRecord (with swapRecord: the stand-in refuses one without it)');
+  assert.equal(backups.length, 1, 'a backup of the record first');
+  const now = s.records.get(`${COLLECTION}/${KEY}`);
+  assert.notEqual(now.cid, old.cid);
+  assert.equal(now.value.muxl.index.ref.$link, await rawCid(labelled));
+  assert.deepEqual({ ...now.value, muxl: { ...now.value.muxl, index: null } }, { ...old.value, muxl: { ...old.value.muxl, index: null } }, 'everything else as it was');
+  assert.equal(st.published.earlier[0].cid, old.cid, 'published.json keeps the old version');
+});

@@ -10,7 +10,7 @@
 // in videos\<name>\:
 //   media\        video\ and audio\ (init.mp4 + segment_NNNN.m4s), header.mp4 (header + the segments in GoP order is
 //                 exactly MUXL's flat MP4) and index.json (times, sizes, sha-256 addresses: the addresses the files
-//                 get as blobs);
+//                 get as blobs; and each file's BLAKE3, so an iroh node holding the files can be asked for them);
 //   poster.jpg    960 x 540, the clip's first frame (shown before play; a later frame would jump when it starts);
 //   card.jpg      960 x 540, the frame at cardAt (the card picture: the record's imageBlob).
 // --wasm sets where muxl.wasm is (default ..\s2pa-muxl\go\muxl.wasm).
@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { runMuxl } from './lib/muxl-wasi.mjs';
 import { readInit, readSegment } from './lib/mp4.mjs';
 import { cidFromDigest, hex, sha256 } from './lib/cid.js';
+import { blake3Hex } from './lib/blake3.js';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The largest piece the publish script sends; the media script says so early. */
@@ -126,9 +127,11 @@ export function parseCatalog(text) {
   return tracks;
 }
 
-async function fileEntry(bytes, relPath) {
+/** One line of index.json: where the file is, its size, its sha-256 (hex and as the blob's CID) and, since the BLAKE3
+ *  round (claude/muxl-blake3-round-notes.md, B2), its BLAKE3 (hex, as iroh names the same bytes). */
+export async function fileEntry(bytes, relPath) {
   const digest = await sha256(bytes);
-  return { path: relPath, bytes: bytes.length, sha256: hex(digest), cid: cidFromDigest(digest) };
+  return { path: relPath, bytes: bytes.length, sha256: hex(digest), blake3: blake3Hex(bytes), cid: cidFromDigest(digest) };
 }
 
 const round6 = (x) => Math.round(x * 1e6) / 1e6;

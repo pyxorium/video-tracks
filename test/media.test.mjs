@@ -6,6 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cidFromDigest, sha256 } from '../scripts/lib/cid.js';
 import { readVideoJson, pictureArgs, MAX_PIECE_BYTES } from '../scripts/make-media.mjs';
+import { blake3Hex } from '../scripts/lib/blake3.js';
+
+/** Videos whose index.json must carry BLAKE3 labels (the BLAKE3 round, B3: Doodle-Oop now; every new video from make-media.mjs). */
+const LABELLED = ['doodle-oop'];
 
 const VIDEOS = fileURLToPath(new URL('../videos/', import.meta.url));
 const cidOf = async (bytes) => cidFromDigest(await sha256(bytes));
@@ -88,8 +92,14 @@ for (const name of fs.readdirSync(VIDEOS)) {
       const bytes = read(e.path);
       assert.equal(bytes.length, e.bytes, e.path);
       assert.equal(await cidOf(bytes), e.cid, e.path);
+      if (e.blake3 !== undefined) assert.equal(blake3Hex(bytes), e.blake3, `${e.path}'s blake3`);
       assert.ok(bytes.length <= MAX_PIECE_BYTES, `${e.path} is over 1 MB`);
     }
+  });
+
+  test(`${name}: every line carries its BLAKE3 (the BLAKE3 round)`, { skip: skip || (LABELLED.includes(name) ? false : 'not labelled (only Doodle-Oop and new videos are)') }, () => {
+    const index = JSON.parse(fs.readFileSync(INDEX, 'utf8'));
+    for (const e of [index.header, index.flat, ...index.tracks.flatMap((t) => [t.init, ...t.segments])]) assert.match(String(e.blake3), /^[0-9a-f]{64}$/, e.path || 'the flat MP4');
   });
 
   test(`${name}: header.mp4 + the pieces in GoP order is MUXL's flat MP4`, { skip }, async () => {
@@ -99,6 +109,7 @@ for (const name of fs.readdirSync(VIDEOS)) {
     const joined = Buffer.concat(parts);
     assert.equal(joined.length, index.flat.bytes);
     assert.equal(await cidOf(joined), index.flat.cid);
+    if (index.flat.blake3 !== undefined) assert.equal(blake3Hex(joined), index.flat.blake3, "the flat MP4's blake3");
   });
 
   test(`${name}: one-second pieces that follow on, a video and an audio track`, { skip }, () => {

@@ -6,8 +6,9 @@
 //   node scripts/publish-video.mjs waxahatchee-fruits              publish (the first time: a new record) or update it
 //
 // The first run makes a new record and writes its address into videos\<name>\published.json (commit that file). Later runs update
-// that same record in place (swapRecord), uploading only files it doesn't already list: a tile post points at the
-// record by its CID, so settle the record before posting it (claude/muxl-concert-plan.md, "The order").
+// that same record in place (swapRecord), uploading only files it doesn't already list. A tile post names the record by
+// address and CID, but Raku (and the blog) play a video post's latest version by its address, reading the CID only as a
+// note (checked Dec 4 for the BLAKE3 round, claude/muxl-blake3-round-notes.md, B4).
 // The app password comes from $env:BSKY_APP_PASSWORD, or is asked for (hidden as you type); it must be pyxorium.com's.
 //
 // Before anything is sent it refuses if a file index.json lists doesn't have the size and address index.json gives
@@ -220,7 +221,7 @@ export async function runPublish({ name, fetchImpl = fetch, ask, askHidden, log 
   log('\nThis will:');
   if (uploads.length) log(`  - upload ${uploads.length} file${uploads.length === 1 ? '' : 's'}, ${mb(uploads.reduce((n, f) => n + f.bytes.length, 0))}${current ? ` (${files.length - uploads.length} already in the record)` : ''}`);
   log(`  - ${current ? 'replace the record, keeping its address' : 'write the record'}: "${fields.title}"${fields.credits ? `; credits: ${fields.credits.map((c) => `${c.role} ${c.name}`).join(', ')}` : ''}${fields.links ? `; links: ${fields.links.map((l) => l.label).join(', ')}` : ''}`);
-  if (current) log('  - tile posts made before point at the old version by its CID: they keep showing it until reposted');
+  if (current) log('  - tile posts made before name the old version by its CID, as a note only: Raku and the blog play a video\'s latest version by its address');
   if (dryRun) { log('\nDry run: nothing was written.'); return { changed: false, uploads: uploads.map((f) => f.path), uri, record }; }
 
   let password = (env.BSKY_APP_PASSWORD || '').trim();

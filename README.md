@@ -71,6 +71,25 @@ matched. Each MUXL command runs in a process of its own, and one that crashes is
 makes the same bytes every time. The media isn't committed (git ignores it): it's made again from the clip, byte for
 byte, and `published.json` keeps the addresses.
 
+Each line of `index.json` (the header, the flat MP4, each init and piece) gives the file's `sha256` (hex), its
+`blake3` (hex, since Dec 4) and its `cid` (the sha-256 address it gets as a blob). The BLAKE3 is how iroh names the
+same bytes, so an iroh node holding the files (`sendme`) can be asked for each one by what it is, wherever and under
+whatever name it sits (the BLAKE3 round, `claude/muxl-blake3-round-notes.md`; muxl-iroh-gateway 0.2.0 asks this way).
+Players ignore the field and keep checking sha-256.
+
+### Labelling a video made before Dec 4 (`scripts/label-blake3.mjs`)
+
+Adds the `blake3` labels to an existing video's `index.json` without touching its pieces (their addresses, their blobs
+and any S2PA signatures stay as they are), exactly as `make-media.mjs` now writes them. It checks every file against
+its line first (size and sha-256, and the flat MP4) and stops with nothing written on any difference; the old
+`index.json` goes to `backups\`. Then `publish-video.mjs` updates the record in place, uploading only `index.json`.
+
+```
+node scripts/label-blake3.mjs doodle-oop --dry-run
+node scripts/label-blake3.mjs doodle-oop
+node scripts/publish-video.mjs doodle-oop --dry-run
+```
+
 The concert's encode (in `C:\thunderbird-cafe\muxl-concert`, from the phone's original; CRF 24 chosen from a test
 encode, 3.3 Mbit/s; the fades chosen by ear in `C:\thunderbird-cafe\muxl-concert\fade-tuner.html`: the sound in over
 0.75 s, out from 1:18.25 over 1.75 s, the picture to black from 1:19 over 1 s):
@@ -134,7 +153,8 @@ join into the flat MP4, if a file is over 1 MB, or if the poster or card picture
 (four at a time), writes the record with each blob labelled as the server stored it, reads the record back, then
 `index.json` and the first video piece (their addresses checked), and writes `videos\<name>\published.json` (commit
 it). Run again, it updates the same record in place (only new files uploaded; a backup of the old record in
-`backups\`). A tile post points at the record by its CID: settle the record before posting it.
+`backups\`). A tile post names the record by address and CID, but Raku and the blog play a video post's latest
+version by its address (the CID is only a note), so an update in place keeps posts working.
 
 ## Publishing the lexicons
 
@@ -157,8 +177,10 @@ npm test
 
 The lexicon and both publish scripts against stand-in account servers; MUXL's runner (a crash is run again); the MP4
 reading; signed pieces (a signed piece of another clip, an unsigned, missing or extra one all stop
-`make-media.mjs`); and, once a video's media has been made, the media itself (every file's size and address, the flat MP4, each video
-piece starting within a frame of its second, the pictures).
+`make-media.mjs`); BLAKE3 against the official implementation's answers; labelling an index (on a small made-up
+folder; Doodle-Oop's record updated in place when its media is here); and, once a video's media has been made, the
+media itself (every file's size and address and, where labelled, BLAKE3 (Doodle-Oop's must be), the flat MP4, each
+video piece starting within a frame of its second, the pictures).
 
 ## Files
 
@@ -167,8 +189,9 @@ piece starting within a frame of its second, the pictures).
 | `lexicons/` | the lexicons, one file each, named by NSID |
 | `videos/<name>/video.json` | a video: its clip, card frame and record fields (and `signed`, for a signed video); `published.json` once published |
 | `scripts/make-media.mjs` | makes a video's MUXL media, poster and card picture |
+| `scripts/label-blake3.mjs` | adds BLAKE3 labels to a video's `index.json` made before Dec 4 |
 | `scripts/publish-video.mjs` | publishes a video's record from pyxorium.com |
 | `scripts/publish-lexicons.mjs` | publishes the lexicons from thunderbird.cafe |
-| `scripts/lib/` | MUXL's runner, MP4 reading, content addresses (copies, so no packages are needed) |
+| `scripts/lib/` | MUXL's runner, MP4 reading, content addresses, BLAKE3 (copies or plain code, so no packages are needed) |
 | `published.json` | the lexicons as published (written by the lexicon script) |
 | `test/` | the tests (`test/fixtures/`: audio-tracks' lexicon, to compare the shared fields) |
